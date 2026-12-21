@@ -1,0 +1,22 @@
+// use prisma-8
+
+enum UserRole {
+  @@type("pg/text@1")
+
+  CUSTOMER
+  RESTAURANT
+  RIDER
+  ADMIN
+}
+
+model User {
+  id           Uuid               @id @onCreate(uuid())
+  name         String
+  email        String             @unique
+  passwordHash String             @map("password_hash")
+  role         UserRole           @default(CUSTOMER)
+  createdAt    temporal.CreatedAt @map("created_at")
+  updatedAt    temporal.UpdatedAt @map("updated_at")
+
+  @@map("users")
+}

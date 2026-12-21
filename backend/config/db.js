@@ -1,6 +1,8 @@
-const { Pool } = require('pg');
+const { default: postgres } = require('@prisma/orm-postgres/runtime');
+const { contractFromJson } = require('@prisma/orm-postgres/static');
+const contractJson = require('../models/contract.json');
 
-let pool;
+let db;
 
 const connectDB = async () => {
   try {
@@ -10,14 +12,15 @@ const connectDB = async () => {
       throw new Error('Set DATABASE_URI in the backend .env file.');
     }
 
-    pool ??= new Pool({ connectionString: uri, ssl: false });
-    await pool.query('SELECT 1');
+    db ??= postgres({ contract: contractFromJson(contractJson), url: uri });
+    await db.query(db.raw.sql`SELECT 1 AS ok`.returnsRow({ ok: 'pg/int4@1' }).build());
     console.log('PostgreSQL connected');
-    return pool;
   } catch (error) {
-    console.error('PostgreSQL connection error:', error.message);
+    await db?.close();
     throw error;
   }
 };
 
-module.exports = connectDB;
+const getDB = () => db;
+
+module.exports = { connectDB, getDB };
