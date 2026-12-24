@@ -1,0 +1,17 @@
+// use prisma-8
+
+model Restaurant {
+  id        Uuid               @id @onCreate(uuid())
+  userId    Uuid               @unique @map("user_id")
+  user      User               @relation(fields: [userId], references: [id])
+  name      String
+  latitude  Float
+  longitude Float
+  createdAt temporal.CreatedAt @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  @@check(expression: sql`latitude BETWEEN -90 AND 90`, name: "restaurants_latitude_range")
+  @@check(expression: sql`longitude BETWEEN -180 AND 180`, name: "restaurants_longitude_range")
+  @@rls
+  @@map("restaurants")
+}
