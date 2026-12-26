@@ -14,6 +14,9 @@ const findRestaurantById = (id) => getDB().orm.public.Restaurant
   .select(...PUBLIC_FIELDS)
   .first();
 
-const findRestaurantByUserId = (userId) => getDB().orm.public.Restaurant.whereUnique({ userId }).first();
+const findRestaurantByUserId = (userId) => getDB().orm.public.Restaurant
+  .whereUnique({ userId })
+  .select(...PUBLIC_FIELDS)
+  .first();
 
 module.exports = { createRestaurant, findRestaurants, findRestaurantById, findRestaurantByUserId };

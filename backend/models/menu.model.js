@@ -16,9 +16,16 @@ const findAvailableMenuItems = (restaurantId, ids) => getDB().orm.public.MenuIte
   .select('id', 'name', 'pricePaise')
   .all();
 
+// The oldest dish comes first, because restaurants usually add their main dish first.
+const findAvailableDishes = () => getDB().orm.public.MenuItem
+  .where({ isAvailable: true })
+  .select('restaurantId', 'name')
+  .orderBy((item) => item.createdAt.asc())
+  .all();
+
 const updateMenuItem = (id, restaurantId, changes) => getDB().orm.public.MenuItem
   .where({ id, restaurantId })
   .select(...PUBLIC_FIELDS)
   .updateFirst(changes);
 
-module.exports = { createMenuItem, findMenuItems, findAvailableMenuItems, updateMenuItem };
+module.exports = { createMenuItem, findMenuItems, findAvailableMenuItems, findAvailableDishes, updateMenuItem };

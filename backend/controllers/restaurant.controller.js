@@ -1,4 +1,7 @@
-const { createRestaurant, findRestaurants, findRestaurantById } = require('../models/restaurant.model');
+const { findAvailableDishes } = require('../models/menu.model');
+const {
+  createRestaurant, findRestaurants, findRestaurantById, findRestaurantByUserId,
+} = require('../models/restaurant.model');
 
 const addRestaurant = async (req, res, next) => {
   const { name, latitude, longitude } = req.body;
@@ -18,13 +21,26 @@ const addRestaurant = async (req, res, next) => {
 };
 
 const listRestaurants = async (req, res) => {
-  const restaurants = await findRestaurants();
-  res.json({ restaurants });
+  const [restaurants, dishes] = await Promise.all([findRestaurants(), findAvailableDishes()]);
+  const dishesByRestaurant = Map.groupBy(dishes, ({ restaurantId }) => restaurantId);
+
+  res.json({
+    restaurants: restaurants.map((restaurant) => ({
+      ...restaurant,
+      dishes: (dishesByRestaurant.get(restaurant.id) ?? []).map(({ name }) => name),
+    })),
+  });
+};
+
+const getOwnRestaurant = async (req, res) => {
+  sendRestaurant(res, await findRestaurantByUserId(req.user.id));
 };
 
 const getRestaurant = async (req, res) => {
-  const restaurant = await findRestaurantById(req.params.id);
+  sendRestaurant(res, await findRestaurantById(req.params.id));
+};
 
+function sendRestaurant(res, restaurant) {
   if (!restaurant) {
     return res.status(404).json({
       error: { code: 'RESTAURANT_NOT_FOUND', message: 'Restaurant not found.' },
@@ -32,6 +48,6 @@ const getRestaurant = async (req, res) => {
   }
 
   res.json({ restaurant });
-};
+}
 
-module.exports = { addRestaurant, listRestaurants, getRestaurant };
+module.exports = { addRestaurant, listRestaurants, getOwnRestaurant, getRestaurant };

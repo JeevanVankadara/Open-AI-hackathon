@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', sans-serif;
+
+  --color-leaf: #0e5a36;
+  --color-leaf-dark: #0a4529;
+  --color-leaf-line: #1b7046;
+  --color-vein: #5fa36a;
+  --color-sprout: #e5f1e6;
+  --color-mist: #edf3ec;
+  --color-ground: #e5eee3;
+  --color-line: #dde4de;
+  --color-edge: #87958b;
+  --color-ink: #17261c;
+  --color-muted: #55645a;
+  --color-chilli: #b3261e;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+
+  button:not(:disabled),
+  [role='switch'] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Leaflet creates its own elements, so these cannot be Tailwind classes. */
+.leaflet-container {
+  font-family: inherit;
+}
+
+.leaflet-tile-pane {
+  filter: saturate(0.55);
+}
+
+.map-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: white;
+}
+
+.map-marker-rider {
+  background: var(--color-leaf);
+}
+
+.map-marker-restaurant {
+  border-color: var(--color-ink);
+  background: white;
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-marker-rider {
+    transition: transform 1s linear;
+  }
+
+  .leaflet-zoom-anim .map-marker-rider {
+    transition: none;
+  }
+}
