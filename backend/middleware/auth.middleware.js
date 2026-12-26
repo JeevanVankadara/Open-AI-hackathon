@@ -1,8 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { findUserById } = require('../models/user.model');
-const { getJwtSecret } = require('../utils/jwt');
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const { isUuid } = require('../utils/uuid');
 
 const requireAuth = async (req, res, next) => {
   const authorization = req.get('Authorization') || '';
@@ -14,7 +12,13 @@ const requireAuth = async (req, res, next) => {
     });
   }
 
-  const secret = getJwtSecret();
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Server configuration error.' },
+    });
+  }
+
   let claims;
   try {
     claims = jwt.verify(match[1], secret, { algorithms: ['HS256'] });
@@ -24,7 +28,7 @@ const requireAuth = async (req, res, next) => {
     });
   }
 
-  if (typeof claims?.sub !== 'string' || !UUID_PATTERN.test(claims.sub) || !Number.isFinite(claims.exp)) {
+  if (!isUuid(claims?.sub) || !Number.isFinite(claims.exp)) {
     return res.status(401).json({
       error: { code: 'UNAUTHORIZED', message: 'Token is invalid or expired.' },
     });

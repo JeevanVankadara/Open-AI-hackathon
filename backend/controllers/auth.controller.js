@@ -3,9 +3,10 @@ const { createUser, findUserByEmail } = require('../models/user.model');
 const { createToken } = require('../utils/jwt');
 
 const BCRYPT_ROUNDS = 12;
+const SIGNUP_ROLES = ['CUSTOMER', 'RESTAURANT', 'RIDER'];
 
 const signup = async (req, res, next) => {
-  const { name, email, password } = req.body ?? {};
+  const { name, email, password, role = 'CUSTOMER' } = req.body ?? {};
   const cleanEmail = normalizeEmail(email);
 
   if (typeof name !== 'string' || !/\S/.test(name) || name.length > 100) {
@@ -26,9 +27,15 @@ const signup = async (req, res, next) => {
     });
   }
 
+  if (!SIGNUP_ROLES.includes(role)) {
+    return res.status(400).json({
+      error: { code: 'INVALID_INPUT', field: 'role', message: `Choose a role from ${SIGNUP_ROLES.join(', ')}.` },
+    });
+  }
+
   try {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const user = await createUser({ name, email: cleanEmail, passwordHash });
+    const user = await createUser({ name, email: cleanEmail, passwordHash, role });
     res.status(201).json(authResponse(user));
   } catch (error) {
     if (error.sqlState === '23505') {

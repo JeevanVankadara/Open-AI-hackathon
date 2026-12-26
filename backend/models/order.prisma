@@ -1,0 +1,51 @@
+// use prisma-8
+
+enum OrderStatus {
+  @@type("pg/text@1")
+
+  PLACED
+  ACCEPTED
+  READY
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id             Uuid               @id @onCreate(uuid())
+  customerId     Uuid               @map("customer_id")
+  customer       User               @relation(fields: [customerId], references: [id])
+  restaurantId   Uuid               @map("restaurant_id")
+  restaurant     Restaurant         @relation(fields: [restaurantId], references: [id])
+  status         OrderStatus        @default(PLACED)
+  latitude       Float
+  longitude      Float
+  totalPaise     Float              @map("total_paise")
+  idempotencyKey String             @map("idempotency_key")
+  items          OrderItem[]
+  createdAt      temporal.CreatedAt @map("created_at")
+  updatedAt      temporal.UpdatedAt @map("updated_at")
+
+  @@unique([customerId, idempotencyKey])
+  @@check(expression: sql`latitude BETWEEN -90 AND 90`, name: "orders_latitude_range")
+  @@check(expression: sql`longitude BETWEEN -180 AND 180`, name: "orders_longitude_range")
+  @@check(expression: sql`total_paise > 0`, name: "orders_total_positive")
+  @@rls
+  @@map("orders")
+}
+
+model OrderItem {
+  id         Uuid     @id @onCreate(uuid())
+  orderId    Uuid     @map("order_id")
+  order      Order    @relation(fields: [orderId], references: [id])
+  menuItemId Uuid     @map("menu_item_id")
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  name       String
+  pricePaise Int      @map("price_paise")
+  quantity   Int
+
+  @@unique([orderId, menuItemId])
+  @@check(expression: sql`quantity > 0`, name: "order_items_quantity_positive")
+  @@rls
+  @@map("order_items")
+}

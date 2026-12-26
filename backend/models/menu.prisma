@@ -1,0 +1,16 @@
+// use prisma-8
+
+model MenuItem {
+  id           Uuid               @id @onCreate(uuid())
+  restaurantId Uuid               @map("restaurant_id")
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id])
+  name         String
+  pricePaise   Int                @map("price_paise")
+  isAvailable  Boolean            @default(true) @map("is_available")
+  createdAt    temporal.CreatedAt @map("created_at")
+  updatedAt    temporal.UpdatedAt @map("updated_at")
+
+  @@check(expression: sql`price_paise > 0`, name: "menu_items_price_positive")
+  @@rls
+  @@map("menu_items")
+}
