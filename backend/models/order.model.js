@@ -24,4 +24,33 @@ const findOrderById = (id, owner) => getDB().orm.public.Order
   .include('items')
   .first();
 
-module.exports = { createOrder, findOrderByKey, findOrders, findOrderById };
+const findAvailableOrders = () => getDB().orm.public.Order
+  .where({ status: 'READY' })
+  .where((order) => order.riderId.isNull())
+  .include('items')
+  .orderBy((order) => order.createdAt.asc())
+  .all();
+
+// The empty rider check lets only one rider claim an order.
+const assignRider = (id, riderId) => getDB().orm.public.Order
+  .where({ id, status: 'READY' })
+  .where((order) => order.riderId.isNull())
+  .updateAndCount({ riderId });
+
+// Matching the current status stops two simultaneous changes from both succeeding.
+const updateOrderStatus = async (id, currentStatus, newStatus) => {
+  const updatedCount = await getDB().orm.public.Order
+    .where({ id, status: currentStatus })
+    .updateAndCount({ status: newStatus });
+  return updatedCount === 1;
+};
+
+module.exports = {
+  createOrder,
+  findOrderByKey,
+  findOrders,
+  findOrderById,
+  findAvailableOrders,
+  assignRider,
+  updateOrderStatus,
+};

@@ -1,3 +1,4 @@
+const { STATUS_CHANGES } = require('../utils/order-status');
 const { isUuid } = require('../utils/uuid');
 const { isCoordinate, sendInvalidInput } = require('../utils/validation');
 
@@ -44,9 +45,19 @@ const validateOrderId = (req, res, next) => {
   next();
 };
 
+const validateStatusChange = (req, res, next) => {
+  const allowedStatuses = Object.keys(STATUS_CHANGES);
+
+  if (!allowedStatuses.includes(req.body?.status)) {
+    return sendInvalidInput(res, 'status', `Choose a status from ${allowedStatuses.join(', ')}.`);
+  }
+
+  next();
+};
+
 function isOrderItem(item) {
   return isUuid(item?.menuItemId)
     && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= MAX_QUANTITY;
 }
 
-module.exports = { validateOrder, validateOrderId };
+module.exports = { validateOrder, validateOrderId, validateStatusChange };
