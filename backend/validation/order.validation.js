@@ -36,9 +36,17 @@ const validateOrder = (req, res, next) => {
   next();
 };
 
+const validateOrderId = (req, res, next) => {
+  if (!isUuid(req.params.id)) {
+    return sendInvalidInput(res, 'id', 'Provide a valid order ID.');
+  }
+
+  next();
+};
+
 function isOrderItem(item) {
   return isUuid(item?.menuItemId)
     && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= MAX_QUANTITY;
 }
 
-module.exports = { validateOrder };
+module.exports = { validateOrder, validateOrderId };

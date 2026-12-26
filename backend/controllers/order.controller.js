@@ -1,5 +1,6 @@
 const { findAvailableMenuItems } = require('../models/menu.model');
-const { createOrder, findOrderByKey } = require('../models/order.model');
+const { createOrder, findOrderByKey, findOrders, findOrderById } = require('../models/order.model');
+const { findRestaurantByUserId } = require('../models/restaurant.model');
 
 const placeOrder = async (req, res, next) => {
   const { restaurantId, latitude, longitude, items: cartItems } = req.body;
@@ -36,6 +37,35 @@ const placeOrder = async (req, res, next) => {
   }
 };
 
+const listOrders = async (req, res) => {
+  const owner = await findOrderOwner(req.user);
+  const orders = owner ? await findOrders(owner) : [];
+  res.json({ orders: orders.map(formatOrder) });
+};
+
+const getOrder = async (req, res) => {
+  const owner = await findOrderOwner(req.user);
+  const order = owner && await findOrderById(req.params.id, owner);
+
+  if (!order) {
+    return res.status(404).json({
+      error: { code: 'ORDER_NOT_FOUND', message: 'Order not found.' },
+    });
+  }
+
+  res.json({ order: formatOrder(order) });
+};
+
+// Customers own the orders they placed. Restaurants own the orders they received.
+async function findOrderOwner({ id, role }) {
+  if (role === 'CUSTOMER') {
+    return { customerId: id };
+  }
+
+  const restaurant = await findRestaurantByUserId(id);
+  return restaurant && { restaurantId: restaurant.id };
+}
+
 async function priceItems(restaurantId, items) {
   const menuItems = await findAvailableMenuItems(restaurantId, items.map(({ menuItemId }) => menuItemId));
   if (menuItems.length !== items.length) {
@@ -62,4 +92,4 @@ function formatOrder({ id, restaurantId, status, latitude, longitude, totalPaise
   };
 }
 
-module.exports = { placeOrder };
+module.exports = { placeOrder, listOrders, getOrder };

@@ -13,4 +13,15 @@ const findOrderByKey = (customerId, idempotencyKey) => getDB().orm.public.Order
   .include('items')
   .first();
 
-module.exports = { createOrder, findOrderByKey };
+const findOrders = (owner) => getDB().orm.public.Order
+  .where(owner)
+  .include('items')
+  .orderBy((order) => order.createdAt.desc())
+  .all();
+
+const findOrderById = (id, owner) => getDB().orm.public.Order
+  .where({ id, ...owner })
+  .include('items')
+  .first();
+
+module.exports = { createOrder, findOrderByKey, findOrders, findOrderById };
