@@ -2,7 +2,9 @@ const { findAvailableMenuItems } = require('../models/menu.model');
 const {
   createOrder, findOrderByKey, findOrders, findOrderById, findAvailableOrders, assignRider, updateOrderStatus,
 } = require('../models/order.model');
-const { findRestaurantByUserId } = require('../models/restaurant.model');
+const { findOrderOwner, findUserOrder } = require('../services/order.service');
+const { publishOrder } = require('../services/tracking.service');
+const { formatOrder } = require('../utils/order-format');
 const { STATUS_CHANGES } = require('../utils/order-status');
 
 const placeOrder = async (req, res, next) => {
@@ -28,6 +30,7 @@ const placeOrder = async (req, res, next) => {
     const order = await createOrder({
       customerId, restaurantId, latitude, longitude, totalPaise, idempotencyKey,
     }, items);
+    await publishOrder(order.id);
     res.status(201).json({ order: formatOrder(order) });
   } catch (error) {
     // A simultaneous request with the same key can save its order first.
@@ -82,6 +85,7 @@ const claimOrder = async (req, res, next) => {
     });
   }
 
+  await publishOrder(order.id);
   res.json({ order: formatOrder(order) });
 };
 
@@ -106,30 +110,12 @@ const changeOrderStatus = async (req, res) => {
     });
   }
 
+  await publishOrder(order.id);
   res.json({ order: formatOrder({ ...order, status }) });
 };
 
-async function findUserOrder(id, user) {
-  const owner = await findOrderOwner(user);
-  return owner && findOrderById(id, owner);
-}
-
 function sendOrderNotFound(res) {
   res.status(404).json({ error: { code: 'ORDER_NOT_FOUND', message: 'Order not found.' } });
-}
-
-// Customers own the orders they placed, restaurants the ones they received, and riders the ones they claimed.
-async function findOrderOwner({ id, role }) {
-  if (role === 'CUSTOMER') {
-    return { customerId: id };
-  }
-
-  if (role === 'RIDER') {
-    return { riderId: id };
-  }
-
-  const restaurant = await findRestaurantByUserId(id);
-  return restaurant && { restaurantId: restaurant.id };
 }
 
 async function priceItems(restaurantId, items) {
@@ -143,22 +129,6 @@ async function priceItems(restaurantId, items) {
     const { id, name, pricePaise } = menuItemsById.get(menuItemId.toLowerCase());
     return { menuItemId: id, name, pricePaise, quantity };
   });
-}
-
-function formatOrder({
-  id, restaurantId, riderId, status, latitude, longitude, totalPaise, createdAt, items,
-}) {
-  return {
-    id,
-    restaurantId,
-    riderId,
-    status,
-    latitude,
-    longitude,
-    totalPaise,
-    createdAt,
-    items: items.map(({ menuItemId, name, pricePaise, quantity }) => ({ menuItemId, name, pricePaise, quantity })),
-  };
 }
 
 module.exports = {

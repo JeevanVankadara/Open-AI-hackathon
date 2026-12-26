@@ -19,6 +19,8 @@ model Order {
   restaurant     Restaurant         @relation(fields: [restaurantId], references: [id])
   riderId        Uuid?              @map("rider_id")
   rider          User?              @relation(fields: [riderId], references: [id])
+  riderLatitude  Float?             @map("rider_latitude")
+  riderLongitude Float?             @map("rider_longitude")
   status         OrderStatus        @default(PLACED)
   latitude       Float
   longitude      Float

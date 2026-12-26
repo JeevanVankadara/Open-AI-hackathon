@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
+    "simulate:rider": "node simulator/rider.simulator.js",
     "db:emit": "prisma contract emit --output-path models",
     "test": "echo \"Error: no test specified\" && exit 1",
     "postinstall": "prisma skills sync || exit 0"
@@ -16,6 +17,7 @@
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.29",
     "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",

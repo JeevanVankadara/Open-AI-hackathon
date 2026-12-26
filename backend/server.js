@@ -1,3 +1,4 @@
+const cors = require('cors');
 const express = require('express');
 const dotenv = require('dotenv');
 const { connectDB } = require('./config/db');
@@ -10,7 +11,9 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT;
+const FRONTEND_URLS = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',');
 
+app.use(cors({ origin: FRONTEND_URLS }));
 app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/restaurants', restaurantRoutes);

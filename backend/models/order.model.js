@@ -1,4 +1,5 @@
 const { getDB } = require('../config/db');
+const { TRACKED_STATUSES } = require('../utils/order-status');
 
 const createOrder = (data, items) => getDB().transaction(async (tx) => {
   const order = await tx.orm.public.Order.create(data);
@@ -11,23 +12,27 @@ const createOrder = (data, items) => getDB().transaction(async (tx) => {
 const findOrderByKey = (customerId, idempotencyKey) => getDB().orm.public.Order
   .where({ customerId, idempotencyKey })
   .include('items')
+  .include('restaurant', selectLocation)
   .first();
 
 const findOrders = (owner) => getDB().orm.public.Order
   .where(owner)
   .include('items')
+  .include('restaurant', selectLocation)
   .orderBy((order) => order.createdAt.desc())
   .all();
 
 const findOrderById = (id, owner) => getDB().orm.public.Order
   .where({ id, ...owner })
   .include('items')
+  .include('restaurant', selectLocation)
   .first();
 
 const findAvailableOrders = () => getDB().orm.public.Order
   .where({ status: 'READY' })
   .where((order) => order.riderId.isNull())
   .include('items')
+  .include('restaurant', selectLocation)
   .orderBy((order) => order.createdAt.asc())
   .all();
 
@@ -45,6 +50,19 @@ const updateOrderStatus = async (id, currentStatus, newStatus) => {
   return updatedCount === 1;
 };
 
+// Overwrites the last location, because customers only need the latest one.
+const updateRiderLocation = async (id, riderId, { latitude, longitude }) => {
+  const updatedCount = await getDB().orm.public.Order
+    .where({ id, riderId })
+    .where((order) => order.status.in(TRACKED_STATUSES))
+    .updateAndCount({ riderLatitude: latitude, riderLongitude: longitude });
+  return updatedCount === 1;
+};
+
+function selectLocation(restaurant) {
+  return restaurant.select('latitude', 'longitude');
+}
+
 module.exports = {
   createOrder,
   findOrderByKey,
@@ -53,4 +71,5 @@ module.exports = {
   findAvailableOrders,
   assignRider,
   updateOrderStatus,
+  updateRiderLocation,
 };

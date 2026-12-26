@@ -7,4 +7,7 @@ const STATUS_CHANGES = {
   CANCELLED: { from: 'PLACED', roles: ['CUSTOMER', 'RESTAURANT'] },
 };
 
-module.exports = { STATUS_CHANGES };
+// The rider shares their location while an order has one of these statuses.
+const TRACKED_STATUSES = ['READY', 'PICKED_UP'];
+
+module.exports = { STATUS_CHANGES, TRACKED_STATUSES };

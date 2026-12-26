@@ -16,4 +16,9 @@ const findAvailableMenuItems = (restaurantId, ids) => getDB().orm.public.MenuIte
   .select('id', 'name', 'pricePaise')
   .all();
 
-module.exports = { createMenuItem, findMenuItems, findAvailableMenuItems };
+const updateMenuItem = (id, restaurantId, changes) => getDB().orm.public.MenuItem
+  .where({ id, restaurantId })
+  .select(...PUBLIC_FIELDS)
+  .updateFirst(changes);
+
+module.exports = { createMenuItem, findMenuItems, findAvailableMenuItems, updateMenuItem };
