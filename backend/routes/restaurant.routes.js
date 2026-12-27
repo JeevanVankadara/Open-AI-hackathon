@@ -3,7 +3,7 @@ const {
   addRestaurant, listRestaurants, getOwnRestaurant, getRestaurant,
 } = require('../controllers/restaurant.controller');
 const { addMenuItem, listMenuItems, editMenuItem } = require('../controllers/menu.controller');
-const requireAuth = require('../middleware/auth.middleware');
+const { requireAuth } = require('../middleware/auth.middleware');
 const requireRole = require('../middleware/role.middleware');
 const { validateRestaurant, validateRestaurantId } = require('../validation/restaurant.validation');
 const { validateMenuItem, validateMenuItemId, validateMenuChanges } = require('../validation/menu.validation');

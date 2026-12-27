@@ -1,5 +1,15 @@
 const { getDB } = require('../config/db');
 const { TRACKED_STATUSES } = require('../utils/order-status');
+const { addDispatchJob } = require('./dispatch.model');
+const { releaseRider } = require('./rider.model');
+
+const MAX_LISTED_ORDERS = 500;
+
+// Adds what an order response needs: its items, the restaurant's place and the rider's latest location.
+const includeOrderDetails = (orders) => orders
+  .include('items')
+  .include('restaurant', (restaurant) => restaurant.select('latitude', 'longitude'))
+  .include('rider', (rider) => rider.include('location'));
 
 const createOrder = (data, items) => getDB().transaction(async (tx) => {
   const order = await tx.orm.public.Order.create(data);
@@ -9,67 +19,49 @@ const createOrder = (data, items) => getDB().transaction(async (tx) => {
   return { ...order, items: orderItems };
 });
 
-const findOrderByKey = (customerId, idempotencyKey) => getDB().orm.public.Order
+const findOrderByKey = (customerId, idempotencyKey) => includeOrderDetails(getDB().orm.public.Order)
   .where({ customerId, idempotencyKey })
-  .include('items')
-  .include('restaurant', selectLocation)
   .first();
 
-const findOrders = (owner) => getDB().orm.public.Order
+const findOrders = (owner) => includeOrderDetails(getDB().orm.public.Order)
   .where(owner)
-  .include('items')
-  .include('restaurant', selectLocation)
   .orderBy((order) => order.createdAt.desc())
+  .limit(MAX_LISTED_ORDERS)
   .all();
 
-const findOrderById = (id, owner) => getDB().orm.public.Order
+const findOrderById = (id, owner) => includeOrderDetails(getDB().orm.public.Order)
   .where({ id, ...owner })
-  .include('items')
-  .include('restaurant', selectLocation)
   .first();
 
-const findAvailableOrders = () => getDB().orm.public.Order
-  .where({ status: 'READY' })
-  .where((order) => order.riderId.isNull())
-  .include('items')
-  .include('restaurant', selectLocation)
-  .orderBy((order) => order.createdAt.asc())
+const findTrackedOrders = (riderIds) => includeOrderDetails(getDB().orm.public.Order)
+  .where((order) => order.riderId.in(riderIds))
+  .where((order) => order.status.in(TRACKED_STATUSES))
   .all();
-
-// The empty rider check lets only one rider claim an order.
-const assignRider = (id, riderId) => getDB().orm.public.Order
-  .where({ id, status: 'READY' })
-  .where((order) => order.riderId.isNull())
-  .updateAndCount({ riderId });
 
 // Matching the current status stops two simultaneous changes from both succeeding.
-const updateOrderStatus = async (id, currentStatus, newStatus) => {
-  const updatedCount = await getDB().orm.public.Order
+// A ready order joins the dispatch queue, and a delivered one frees its rider, in the same transaction.
+const updateOrderStatus = ({ id, riderId }, currentStatus, newStatus) => getDB().transaction(async (tx) => {
+  const updatedCount = await tx.orm.public.Order
     .where({ id, status: currentStatus })
     .updateAndCount({ status: newStatus });
-  return updatedCount === 1;
-};
+  if (updatedCount !== 1) {
+    return false;
+  }
 
-// Overwrites the last location, because customers only need the latest one.
-const updateRiderLocation = async (id, riderId, { latitude, longitude }) => {
-  const updatedCount = await getDB().orm.public.Order
-    .where({ id, riderId })
-    .where((order) => order.status.in(TRACKED_STATUSES))
-    .updateAndCount({ riderLatitude: latitude, riderLongitude: longitude });
-  return updatedCount === 1;
-};
-
-function selectLocation(restaurant) {
-  return restaurant.select('latitude', 'longitude');
-}
+  if (newStatus === 'READY') {
+    await addDispatchJob(tx, id);
+  } else if (newStatus === 'DELIVERED') {
+    await releaseRider(tx, riderId);
+  }
+  return true;
+});
 
 module.exports = {
+  includeOrderDetails,
   createOrder,
   findOrderByKey,
   findOrders,
   findOrderById,
-  findAvailableOrders,
-  assignRider,
+  findTrackedOrders,
   updateOrderStatus,
-  updateRiderLocation,
 };

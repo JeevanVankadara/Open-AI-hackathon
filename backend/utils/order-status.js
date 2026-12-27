@@ -4,10 +4,10 @@ const STATUS_CHANGES = {
   READY: { from: 'ACCEPTED', roles: ['RESTAURANT'] },
   PICKED_UP: { from: 'READY', roles: ['RIDER'] },
   DELIVERED: { from: 'PICKED_UP', roles: ['RIDER'] },
-  CANCELLED: { from: 'PLACED', roles: ['CUSTOMER', 'RESTAURANT'] },
+  CANCELLED: { from: 'PLACED', roles: ['CUSTOMER', 'RESTAURANT', 'ADMIN'] },
 };
 
-// The rider shares their location while an order has one of these statuses.
+// Customers can see their rider while an order has one of these statuses.
 const TRACKED_STATUSES = ['READY', 'PICKED_UP'];
 
 module.exports = { STATUS_CHANGES, TRACKED_STATUSES };

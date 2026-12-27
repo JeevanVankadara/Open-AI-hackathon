@@ -1,0 +1,30 @@
+// use prisma-8
+
+model Rider {
+  userId     Uuid               @id @map("user_id")
+  user       User               @relation(fields: [userId], references: [id])
+  capacity   Int                @default(2)
+  openOrders Int                @default(0) @map("open_orders")
+  location   RiderLocation?
+  createdAt  temporal.CreatedAt @map("created_at")
+  updatedAt  temporal.UpdatedAt @map("updated_at")
+
+  @@check(expression: sql`capacity > 0`, name: "riders_capacity_positive")
+  @@check(expression: sql`open_orders BETWEEN 0 AND capacity`, name: "riders_open_orders_within_capacity")
+  @@rls
+  @@map("riders")
+}
+
+model RiderLocation {
+  riderId    Uuid     @id @map("rider_id")
+  rider      Rider    @relation(fields: [riderId], references: [userId])
+  latitude   Float
+  longitude  Float
+  lastSeenAt DateTime @map("last_seen_at")
+
+  @@index(expression: sql`point(longitude, latitude)`, type: "gist", name: "rider_locations_point")
+  @@check(expression: sql`latitude BETWEEN -90 AND 90`, name: "rider_locations_latitude_range")
+  @@check(expression: sql`longitude BETWEEN -180 AND 180`, name: "rider_locations_longitude_range")
+  @@rls
+  @@map("rider_locations")
+}

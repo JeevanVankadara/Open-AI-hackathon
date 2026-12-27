@@ -1,6 +1,6 @@
 const { findAvailableMenuItems } = require('../models/menu.model');
 const {
-  createOrder, findOrderByKey, findOrders, findOrderById, findAvailableOrders, assignRider, updateOrderStatus,
+  createOrder, findOrderByKey, findOrders, updateOrderStatus,
 } = require('../models/order.model');
 const { findOrderOwner, findUserOrder } = require('../services/order.service');
 const { publishOrder } = require('../services/tracking.service');
@@ -14,7 +14,7 @@ const placeOrder = async (req, res, next) => {
 
   const existingOrder = await findOrderByKey(customerId, idempotencyKey);
   if (existingOrder) {
-    return res.json({ order: formatOrder(existingOrder) });
+    return res.json(formatOrder(existingOrder));
   }
 
   const items = await priceItems(restaurantId, cartItems);
@@ -31,12 +31,12 @@ const placeOrder = async (req, res, next) => {
       customerId, restaurantId, latitude, longitude, totalPaise, idempotencyKey,
     }, items);
     await publishOrder(order.id);
-    res.status(201).json({ order: formatOrder(order) });
+    res.status(201).json(formatOrder(order));
   } catch (error) {
     // A simultaneous request with the same key can save its order first.
     const savedOrder = error.sqlState === '23505' && await findOrderByKey(customerId, idempotencyKey);
     if (savedOrder) {
-      res.json({ order: formatOrder(savedOrder) });
+      res.json(formatOrder(savedOrder));
     } else {
       next(error);
     }
@@ -56,37 +56,7 @@ const getOrder = async (req, res) => {
     return sendOrderNotFound(res);
   }
 
-  res.json({ order: formatOrder(order) });
-};
-
-const listAvailableOrders = async (req, res) => {
-  const orders = await findAvailableOrders();
-  res.json({ orders: orders.map(formatOrder) });
-};
-
-const claimOrder = async (req, res, next) => {
-  const riderId = req.user.id;
-
-  try {
-    await assignRider(req.params.id, riderId);
-  } catch (error) {
-    if (error.sqlState === '23505') {
-      return res.status(409).json({
-        error: { code: 'RIDER_BUSY', message: 'Deliver your current order before taking another.' },
-      });
-    }
-    return next(error);
-  }
-
-  const order = await findOrderById(req.params.id, { riderId });
-  if (!order) {
-    return res.status(409).json({
-      error: { code: 'ORDER_UNAVAILABLE', message: 'This order is not available to claim.' },
-    });
-  }
-
-  await publishOrder(order.id);
-  res.json({ order: formatOrder(order) });
+  res.json(formatOrder(order));
 };
 
 const changeOrderStatus = async (req, res) => {
@@ -104,14 +74,20 @@ const changeOrderStatus = async (req, res) => {
     });
   }
 
-  if (!(await updateOrderStatus(order.id, from, status))) {
+  if (status === 'ACCEPTED' && order.status === from && !order.paidAt) {
+    return res.status(409).json({
+      error: { code: 'PAYMENT_REQUIRED', message: 'This order can be accepted after the customer pays.' },
+    });
+  }
+
+  if (!(await updateOrderStatus(order, from, status))) {
     return res.status(409).json({
       error: { code: 'INVALID_STATUS_CHANGE', field: 'status', message: `An order must be ${from} to change to ${status}.` },
     });
   }
 
   await publishOrder(order.id);
-  res.json({ order: formatOrder({ ...order, status }) });
+  res.json(formatOrder({ ...order, status }));
 };
 
 function sendOrderNotFound(res) {
@@ -135,7 +111,5 @@ module.exports = {
   placeOrder,
   listOrders,
   getOrder,
-  listAvailableOrders,
-  claimOrder,
   changeOrderStatus,
 };

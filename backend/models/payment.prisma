@@ -1,0 +1,12 @@
+// use prisma-8
+
+model PaymentEvent {
+  id          String             @id
+  orderId     Uuid               @map("order_id")
+  order       Order              @relation(fields: [orderId], references: [id])
+  amountPaise Float              @map("amount_paise")
+  createdAt   temporal.CreatedAt @map("created_at")
+
+  @@rls
+  @@map("payment_events")
+}

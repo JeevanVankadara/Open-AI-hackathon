@@ -1,9 +1,6 @@
-const dotenv = require('dotenv');
 const { getDistanceKm } = require('../utils/distance');
+const { callApi, wait } = require('./api');
 
-dotenv.config({ quiet: true });
-
-const API_URL = process.env.API_URL || `http://localhost:${process.env.PORT}/api`;
 const SPEED_UP = Number(process.env.SPEED_UP || 10);
 const UPDATE_MS = SPEED_UP > 1 ? 1000 : 5000;
 const TRIP_SECONDS_PER_UPDATE = (UPDATE_MS / 1000) * SPEED_UP;
@@ -14,22 +11,23 @@ const STOPPED_SHARE = 0.12;
 const MIN_STOP_SECONDS = 10;
 const MAX_STOP_SECONDS = 20;
 const START_OFFSET_DEGREES = 0.005;
+const OFFER_CHECK_MS = 2000;
 
 const simulateDelivery = async () => {
-  const token = await login();
-  const order = await getOrder(token);
+  const rider = await login();
+  const order = await getCurrentOrder(rider) ?? await waitForOrder(rider);
   const { restaurant } = await callApi(`/restaurants/${order.restaurantId}`);
   const customer = { latitude: order.latitude, longitude: order.longitude };
-  let location = order.riderLocation ?? getStartLocation(order, restaurant);
+  let location = order.riderLocation ?? getStartLocation(restaurant);
   console.log(`Delivering order ${order.id} at ${SPEED_UP}x speed.`);
 
   if (order.status === 'READY') {
-    location = await travel(token, order.id, location, restaurant, 'restaurant');
-    await changeStatus(token, order.id, 'PICKED_UP');
+    location = await travel(rider, location, restaurant, 'restaurant');
+    await changeStatus(rider, order.id, 'PICKED_UP');
   }
 
-  await travel(token, order.id, location, customer, 'customer');
-  await changeStatus(token, order.id, 'DELIVERED');
+  await travel(rider, location, customer, 'customer');
+  await changeStatus(rider, order.id, 'DELIVERED');
 };
 
 async function login() {
@@ -38,48 +36,51 @@ async function login() {
     throw new Error('Set RIDER_EMAIL and RIDER_PASSWORD in the backend .env file.');
   }
 
-  const { token } = await callApi('/auth/login', { method: 'POST', body: { email, password } });
-  return token;
+  const { user, token } = await callApi('/auth/login', { method: 'POST', body: { email, password } });
+  return { id: user.id, token };
 }
 
-// Continues the rider's current order, or claims the oldest available one.
-async function getOrder(token) {
+async function getCurrentOrder({ token }) {
   const { orders } = await callApi('/orders', { token });
-  const currentOrder = orders.find(({ status }) => status !== 'DELIVERED');
-  if (currentOrder) {
-    return currentOrder;
-  }
-
-  const { orders: [availableOrder] } = await callApi('/orders/available', { token });
-  if (!availableOrder) {
-    throw new Error('No order is ready. Mark an order READY, then run this again.');
-  }
-
-  const { order } = await callApi(`/orders/${availableOrder.id}/claim`, { method: 'POST', token });
-  return order;
+  return orders.find(({ status }) => status !== 'DELIVERED');
 }
 
-function getStartLocation({ status }, restaurant) {
-  const { latitude, longitude } = restaurant;
-  return status === 'PICKED_UP'
-    ? { latitude, longitude }
-    : { latitude: latitude + START_OFFSET_DEGREES, longitude: longitude + START_OFFSET_DEGREES };
+// Stays online near the first restaurant until an offer arrives, then accepts it.
+async function waitForOrder(rider) {
+  const { restaurants: [restaurant] } = await callApi('/restaurants');
+  if (!restaurant) {
+    throw new Error('Create a restaurant first.');
+  }
+
+  console.log(`Online near ${restaurant.name}. Mark an order READY to get an offer.`);
+  while (true) {
+    await sendLocation(rider, getStartLocation(restaurant));
+    const { offers: [offer] } = await callApi(`/riders/${rider.id}/offers`, rider);
+    if (offer) {
+      return callApi(`/riders/${rider.id}/offers/${offer.offer_id}/accept`, { method: 'POST', token: rider.token });
+    }
+    await wait(OFFER_CHECK_MS);
+  }
 }
 
-async function travel(token, orderId, start, destination, destinationName) {
+function getStartLocation({ latitude, longitude }) {
+  return { latitude: latitude + START_OFFSET_DEGREES, longitude: longitude + START_OFFSET_DEGREES };
+}
+
+async function travel(rider, start, destination, destinationName) {
   let location = start;
   let stoppedUpdates = 0;
-  await sendLocation(token, orderId, location);
+  await sendLocation(rider, location);
 
   while (getDistanceKm(location, destination) > 0) {
-    await new Promise((resolve) => { setTimeout(resolve, UPDATE_MS); });
+    await wait(UPDATE_MS);
     stoppedUpdates = stoppedUpdates > 0 ? stoppedUpdates - 1 : getNewStop();
 
     if (stoppedUpdates === 0) {
       location = moveTowards(location, destination);
     }
 
-    await sendLocation(token, orderId, location);
+    await sendLocation(rider, location);
     const distanceKm = getDistanceKm(location, destination).toFixed(2);
     console.log(`${stoppedUpdates ? 'Stopped in traffic' : 'Moving'}: ${distanceKm} km to the ${destinationName}`);
   }
@@ -120,31 +121,13 @@ function getRandomBetween(min, max) {
   return min + Math.random() * (max - min);
 }
 
-function sendLocation(token, orderId, { latitude, longitude }) {
-  return callApi(`/orders/${orderId}/location`, { method: 'PUT', token, body: { latitude, longitude } });
+function sendLocation({ id, token }, { latitude, longitude }) {
+  return callApi(`/riders/${id}/location`, { method: 'POST', token, body: { latitude, longitude } });
 }
 
-async function changeStatus(token, orderId, status) {
-  await callApi(`/orders/${orderId}/status`, { method: 'PATCH', token, body: { status } });
+async function changeStatus({ token }, orderId, status) {
+  await callApi(`/orders/${orderId}/status`, { method: 'POST', token, body: { status } });
   console.log(`Order is now ${status}.`);
-}
-
-async function callApi(path, { method = 'GET', token, body } = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: {
-      ...(body && { 'Content-Type': 'application/json' }),
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: body && JSON.stringify(body),
-  });
-  const data = response.status === 204 ? null : await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error.message);
-  }
-
-  return data;
 }
 
 if (!(SPEED_UP > 0)) {

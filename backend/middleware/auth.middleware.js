@@ -2,47 +2,47 @@ const jwt = require('jsonwebtoken');
 const { findUserById } = require('../models/user.model');
 const { isUuid } = require('../utils/uuid');
 
-const requireAuth = async (req, res, next) => {
-  const authorization = req.get('Authorization') || '';
-  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+const BEARER_PATTERN = /^Bearer\s+(\S+)$/i;
 
+// Trusts the signed token without a database query. Use it for requests that arrive every few seconds.
+const requireToken = (req, res, next) => {
+  const match = BEARER_PATTERN.exec(req.get('Authorization') || '');
   if (!match) {
-    return res.status(401).json({
-      error: { code: 'UNAUTHORIZED', message: 'Provide a bearer token.' },
-    });
+    return sendUnauthorized(res, 'Provide a bearer token.');
   }
 
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Server configuration error.' },
-    });
-  }
-
-  let claims;
-  try {
-    claims = jwt.verify(match[1], secret, { algorithms: ['HS256'] });
-  } catch (error) {
-    return res.status(401).json({
-      error: { code: 'UNAUTHORIZED', message: 'Token is invalid or expired.' },
-    });
-  }
-
+  const claims = readClaims(match[1]);
   if (!isUuid(claims?.sub) || !Number.isFinite(claims.exp)) {
-    return res.status(401).json({
-      error: { code: 'UNAUTHORIZED', message: 'Token is invalid or expired.' },
-    });
+    return sendUnauthorized(res, 'Token is invalid or expired.');
   }
 
-  const user = await findUserById(claims.sub);
-  if (!user || user.role !== claims.role) {
-    return res.status(401).json({
-      error: { code: 'UNAUTHORIZED', message: 'Sign in again to continue.' },
-    });
+  req.user = { id: claims.sub, role: claims.role };
+  next();
+};
+
+// Also checks that the account still exists with the same role.
+const checkAccount = async (req, res, next) => {
+  const user = await findUserById(req.user.id);
+  if (!user || user.role !== req.user.role) {
+    return sendUnauthorized(res, 'Sign in again to continue.');
   }
 
   req.user = user;
   next();
 };
 
-module.exports = requireAuth;
+const requireAuth = [requireToken, checkAccount];
+
+function readClaims(token) {
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return null;
+  }
+}
+
+function sendUnauthorized(res, message) {
+  res.status(401).json({ error: { code: 'UNAUTHORIZED', message } });
+}
+
+module.exports = { requireAuth, requireToken };

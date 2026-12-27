@@ -3,28 +3,37 @@ const { TRACKED_STATUSES } = require('./order-status');
 
 const AVERAGE_SPEED_KMPH = 20;
 
+// The total and prices are in paise.
 const formatOrder = (order) => {
-  const { id, restaurantId, riderId, status, latitude, longitude, totalPaise, createdAt, items } = order;
+  const {
+    id, customerId, restaurantId, riderId, status, latitude, longitude, totalPaise, paidAt, createdAt, items,
+  } = order;
   const riderLocation = getRiderLocation(order);
 
   return {
     id,
+    customerId,
     restaurantId,
     riderId,
     status,
+    isPaid: Boolean(paidAt),
+    total: totalPaise,
     latitude,
     longitude,
     riderLocation,
     etaMinutes: riderLocation && getEtaMinutes(order, riderLocation),
-    totalPaise,
     createdAt,
     items: items.map(({ menuItemId, name, pricePaise, quantity }) => ({ menuItemId, name, pricePaise, quantity })),
   };
 };
 
-function getRiderLocation({ status, riderLatitude, riderLongitude }) {
-  const isTracked = TRACKED_STATUSES.includes(status) && Number.isFinite(riderLatitude);
-  return isTracked ? { latitude: riderLatitude, longitude: riderLongitude } : null;
+function getRiderLocation({ status, rider }) {
+  if (!rider?.location || !TRACKED_STATUSES.includes(status)) {
+    return null;
+  }
+
+  const { latitude, longitude } = rider.location;
+  return { latitude, longitude };
 }
 
 // Before pickup, the rider still has to travel through the restaurant.

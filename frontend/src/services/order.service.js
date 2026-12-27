@@ -3,34 +3,15 @@ import { API_URL, callApi, createApiError, getAuthHeaders } from './api.service'
 
 const RETRY_MS = 3000;
 
-const placeOrder = async ({ restaurantId, latitude, longitude, items, idempotencyKey }) => {
-  const { order } = await callApi('/orders', {
-    method: 'POST',
-    headers: { 'Idempotency-Key': idempotencyKey },
-    body: { restaurantId, latitude, longitude, items },
-  });
-  return order;
-};
-
-const getAvailableOrders = async () => {
-  const { orders } = await callApi('/orders/available');
-  return orders;
-};
-
-const claimOrder = async (id) => {
-  const { order } = await callApi(`/orders/${id}/claim`, { method: 'POST' });
-  return order;
-};
-
-const updateOrderStatus = async (id, status) => {
-  const { order } = await callApi(`/orders/${id}/status`, { method: 'PATCH', body: { status } });
-  return order;
-};
-
-const sendRiderLocation = (id, { latitude, longitude }) => callApi(`/orders/${id}/location`, {
-  method: 'PUT',
-  body: { latitude, longitude },
+const placeOrder = ({ restaurantId, latitude, longitude, items, idempotencyKey }) => callApi('/orders', {
+  method: 'POST',
+  headers: { 'Idempotency-Key': idempotencyKey },
+  body: { restaurantId, latitude, longitude, items },
 });
+
+const payOrder = (id) => callApi(`/orders/${id}/pay`, { method: 'POST' });
+
+const updateOrderStatus = (id, status) => callApi(`/orders/${id}/status`, { method: 'POST', body: { status } });
 
 // Keeps a live connection open until the signal is aborted, and reconnects when it drops.
 const followOrders = ({ signal, onOrders, onOrder }) => fetchEventSource(`${API_URL}/orders/stream`, {
@@ -60,11 +41,4 @@ const followOrders = ({ signal, onOrders, onOrder }) => fetchEventSource(`${API_
   },
 });
 
-export {
-  claimOrder,
-  followOrders,
-  getAvailableOrders,
-  placeOrder,
-  sendRiderLocation,
-  updateOrderStatus,
-};
+export { followOrders, payOrder, placeOrder, updateOrderStatus };

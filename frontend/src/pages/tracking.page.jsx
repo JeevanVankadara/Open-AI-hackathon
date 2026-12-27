@@ -5,6 +5,7 @@ import LiveMap from '../components/live-map.component';
 import { ErrorMessage, LoadingMessage } from '../components/message.component';
 import OrderProgress from '../components/order-progress.component';
 import PageTitle from '../components/page-title.component';
+import PayButton from '../components/pay-button.component';
 import StatusButton from '../components/status-button.component';
 import TabBar from '../components/tab-bar.component';
 import useRestaurants from '../hooks/restaurants.hook';
@@ -60,8 +61,9 @@ function OrderDetails({ order }) {
             <p className="font-semibold">{restaurant?.name}</p>
             <p className="text-sm text-muted">{formatItems(order.items)}</p>
           </div>
-          <span className="font-semibold">{formatPrice(order.totalPaise)}</span>
+          <span className="font-semibold">{formatPrice(order.total)}</span>
         </div>
+        {order.status === 'PLACED' && !order.isPaid && <PayButton order={order} />}
         {order.status === 'PLACED' && (
           <StatusButton orderId={order.id} status="CANCELLED" question="Cancel this order?" variant="danger">
             Cancel order

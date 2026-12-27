@@ -18,20 +18,18 @@ model Order {
   restaurantId   Uuid               @map("restaurant_id")
   restaurant     Restaurant         @relation(fields: [restaurantId], references: [id])
   riderId        Uuid?              @map("rider_id")
-  rider          User?              @relation(fields: [riderId], references: [id])
-  riderLatitude  Float?             @map("rider_latitude")
-  riderLongitude Float?             @map("rider_longitude")
+  rider          Rider?             @relation(fields: [riderId], references: [userId])
   status         OrderStatus        @default(PLACED)
   latitude       Float
   longitude      Float
   totalPaise     Float              @map("total_paise")
   idempotencyKey String             @map("idempotency_key")
+  paidAt         DateTime?          @map("paid_at")
   items          OrderItem[]
   createdAt      temporal.CreatedAt @map("created_at")
   updatedAt      temporal.UpdatedAt @map("updated_at")
 
   @@unique([customerId, idempotencyKey])
-  @@index([riderId], unique: true, where: sql`status <> 'DELIVERED'`, name: "orders_one_active_per_rider")
   @@check(expression: sql`latitude BETWEEN -90 AND 90`, name: "orders_latitude_range")
   @@check(expression: sql`longitude BETWEEN -180 AND 180`, name: "orders_longitude_range")
   @@check(expression: sql`total_paise > 0`, name: "orders_total_positive")

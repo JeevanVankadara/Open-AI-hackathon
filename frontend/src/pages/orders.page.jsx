@@ -54,7 +54,7 @@ function OrderList({ title, orders }) {
                 <span className="block text-sm text-muted">{formatDate(order.createdAt)}</span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="block font-semibold">{formatPrice(order.totalPaise)}</span>
+                <span className="block font-semibold">{formatPrice(order.total)}</span>
                 <span className="block text-sm text-leaf">{getOrderSummary(order).title}</span>
               </span>
             </Link>

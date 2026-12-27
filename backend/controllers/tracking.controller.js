@@ -1,24 +1,24 @@
-const { findOrders, updateRiderLocation } = require('../models/order.model');
-const { findOrderOwner } = require('../services/order.service');
-const { publishOrder, subscribeToOrders } = require('../services/tracking.service');
+const { findOrderById, findOrders } = require('../models/order.model');
+const { findOrderOwner, findUserOrder } = require('../services/order.service');
+const { subscribeToOrders } = require('../services/tracking.service');
 const { formatOrder } = require('../utils/order-format');
 
 const HEARTBEAT_MS = 25_000;
 
-const saveRiderLocation = async (req, res) => {
-  const { latitude, longitude } = req.body;
-
-  if (!(await updateRiderLocation(req.params.id, req.user.id, { latitude, longitude }))) {
-    return res.status(409).json({
-      error: { code: 'ORDER_NOT_ACTIVE', message: 'You can only share your location for an order you are delivering.' },
-    });
+// Follows one order. Each event holds the order, and the first one arrives at once.
+const trackOrder = async (req, res) => {
+  const order = await findUserOrder(req.params.id, req.user);
+  if (!order) {
+    return res.status(404).json({ error: { code: 'ORDER_NOT_FOUND', message: 'Order not found.' } });
   }
 
-  await publishOrder(req.params.id);
-  res.status(204).end();
+  await streamChanges(res, { id: order.id }, {
+    sendCurrent: async () => sendEvent(res, formatOrder(await findOrderById(order.id))),
+    sendChange: (changedOrder) => sendEvent(res, changedOrder),
+  });
 };
 
-// Sends all current orders first, then each order again whenever it changes.
+// Follows all of the user's orders. It sends the current ones first, then each order again whenever it changes.
 const streamOrders = async (req, res) => {
   const owner = await findOrderOwner(req.user);
   if (!owner) {
@@ -27,45 +27,51 @@ const streamOrders = async (req, res) => {
     });
   }
 
+  await streamChanges(res, owner, {
+    sendCurrent: async () => sendEvent(res, { orders: (await findOrders(owner)).map(formatOrder) }, 'orders'),
+    sendChange: (order) => sendEvent(res, { order }, 'order'),
+  });
+};
+
+async function streamChanges(res, owner, { sendCurrent, sendChange }) {
   // Changes that arrive while the current orders load are sent after them.
   let waitingOrders = [];
   const unsubscribe = subscribeToOrders(owner, (order) => {
     if (waitingOrders) {
       waitingOrders.push(order);
     } else {
-      sendEvent(res, 'order', { order });
+      sendChange(order);
     }
   });
   res.on('close', unsubscribe);
 
-  let orders;
   try {
-    orders = await findOrders(owner);
+    await sendCurrent();
   } catch (error) {
     unsubscribe();
     throw error;
   }
 
-  if (res.closed) {
-    return;
-  }
-
-  res.set({
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache, no-transform',
-    'X-Accel-Buffering': 'no',
-  });
-  sendEvent(res, 'orders', { orders: orders.map(formatOrder) });
-  waitingOrders.forEach((order) => sendEvent(res, 'order', { order }));
+  waitingOrders.forEach(sendChange);
   waitingOrders = null;
 
   // Regular traffic keeps proxies from closing a quiet connection.
   const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), HEARTBEAT_MS);
   res.on('close', () => clearInterval(heartbeat));
-};
+  if (res.closed) {
+    clearInterval(heartbeat);
+  }
+}
 
-function sendEvent(res, name, data) {
+function sendEvent(res, data, name = 'message') {
+  if (!res.headersSent) {
+    res.set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+  }
   res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-module.exports = { saveRiderLocation, streamOrders };
+module.exports = { trackOrder, streamOrders };

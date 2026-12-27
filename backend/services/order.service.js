@@ -1,8 +1,13 @@
 const { findOrderById } = require('../models/order.model');
 const { findRestaurantByUserId } = require('../models/restaurant.model');
 
-// Customers own the orders they placed, restaurants the ones they received, and riders the ones they claimed.
+// Customers own the orders they placed, restaurants the ones they received, and riders the ones they accepted.
+// Admins can see every order.
 const findOrderOwner = async ({ id, role }) => {
+  if (role === 'ADMIN') {
+    return {};
+  }
+
   if (role === 'CUSTOMER') {
     return { customerId: id };
   }

@@ -5,7 +5,7 @@ import Icon from './icon.component';
 import StatusButton from './status-button.component';
 
 const KitchenOrder = ({ order, restaurant, now }) => {
-  const { id, status, items, createdAt } = order;
+  const { id, status, isPaid, items, createdAt } = order;
 
   return (
     <article className="rounded-2xl bg-white p-4">
@@ -23,7 +23,9 @@ const KitchenOrder = ({ order, restaurant, now }) => {
       </ul>
       {status === 'PLACED' && (
         <div className="flex flex-col gap-1">
-          <StatusButton orderId={id} status="ACCEPTED" size="small">Accept</StatusButton>
+          {isPaid
+            ? <StatusButton orderId={id} status="ACCEPTED" size="small">Accept</StatusButton>
+            : <p className="py-2 font-semibold">Waiting for payment</p>}
           <StatusButton
             orderId={id}
             status="CANCELLED"
@@ -47,7 +49,7 @@ const KitchenOrder = ({ order, restaurant, now }) => {
 
 function getRiderMessage({ riderId, riderLocation }, restaurant) {
   if (!riderId) {
-    return 'Waiting for a rider';
+    return 'Finding a rider';
   }
 
   return riderLocation

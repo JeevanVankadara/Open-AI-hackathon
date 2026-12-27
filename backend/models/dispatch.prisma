@@ -1,0 +1,37 @@
+// use prisma-8
+
+enum OfferStatus {
+  @@type("pg/text@1")
+
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+model DispatchJob {
+  orderId   Uuid               @id @map("order_id")
+  order     Order              @relation(fields: [orderId], references: [id])
+  runAt     DateTime           @default(now()) @map("run_at")
+  createdAt temporal.CreatedAt @map("created_at")
+
+  @@index([runAt])
+  @@rls
+  @@map("dispatch_jobs")
+}
+
+model Offer {
+  id        Uuid               @id @onCreate(uuid())
+  orderId   Uuid               @map("order_id")
+  order     Order              @relation(fields: [orderId], references: [id])
+  riderId   Uuid               @map("rider_id")
+  rider     Rider              @relation(fields: [riderId], references: [userId])
+  status    OfferStatus        @default(PENDING)
+  expiresAt DateTime           @map("expires_at")
+  createdAt temporal.CreatedAt @map("created_at")
+
+  @@index([orderId], unique: true, where: sql`status IN ('PENDING', 'ACCEPTED')`, name: "offers_one_open_per_order")
+  @@index([expiresAt], where: sql`status = 'PENDING'`, name: "offers_pending_expiry")
+  @@rls
+  @@map("offers")
+}
