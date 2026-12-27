@@ -10,6 +10,7 @@
     "test": "node --test --test-global-setup=tests/setup.js \"tests/*.test.js\"",
     "postinstall": "prisma skills sync || exit 0",
     "create:admin": "node scripts/admin.script.js",
+    "create:samples": "node scripts/sample.script.js",
     "simulate:load": "node simulator/load.simulator.js",
     "pretest": "npm run db:emit"
   },

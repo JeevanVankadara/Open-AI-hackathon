@@ -5,6 +5,8 @@ Food delivery with automatic rider dispatch, live tracking and signed payments.
 - `backend/`: Node.js, Express, Prisma and PostgreSQL
 - `frontend/`: React, Tailwind CSS and Zustand
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts work together.
+
 ## Run it
 
 You need Node.js 24 and a PostgreSQL database.
@@ -82,6 +84,7 @@ Run these in `backend/`:
 | `npm run simulate:load` | Sends 200 orders to 100 moving riders and checks for double assignment. Needs `EVAL_MODE=true`. Change it with `RIDERS`, `ORDERS` and `SECONDS` |
 | `npm run simulate:rider` | Moves one rider for a demo. Set `RIDER_EMAIL` and `RIDER_PASSWORD` |
 | `npm run create:admin` | Creates an admin. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` |
+| `npm run create:samples` | Adds sample restaurants, menus and demo accounts. Set `DEMO_PASSWORD` |
 
 ## Deploy
 
