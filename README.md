@@ -85,10 +85,13 @@ Run these in `backend/`:
 
 ## Deploy
 
-`render.yaml` describes both services for Render. Set these values there:
+The `Dockerfile` puts the frontend and backend in one container, so both use the same address. To try it with Docker, run this in the main folder and open http://localhost:4000:
 
-- `DATABASE_URI`: the PostgreSQL connection string
-- `FRONTEND_URL`: the frontend address, for CORS
-- `VITE_API_URL`: the backend address followed by `/api`
+```
+docker build -t tomato-live .
+docker run --rm --env-file backend/.env -e PORT=4000 -p 4000:4000 tomato-live
+```
 
-Run one backend instance. Live updates and waiting locations are kept in the memory of that process.
+`render.yaml` describes the container for Render. Set `DATABASE_URI` there to the PostgreSQL connection string. The container does not create the tables, so run `npx prisma db init` once for a new database.
+
+Run one instance. Live updates and waiting locations are kept in the memory of that process.

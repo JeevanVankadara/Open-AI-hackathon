@@ -1,3 +1,5 @@
+const { existsSync } = require('fs');
+const path = require('path');
 const cors = require('cors');
 const express = require('express');
 const dotenv = require('dotenv');
@@ -19,6 +21,7 @@ dotenv.config({ quiet: true });
 
 const REQUIRED_SETTINGS = ['DATABASE_URI', 'PORT', 'JWT_SECRET', 'PAYMENT_WEBHOOK_SECRET'];
 const PORT = process.env.PORT;
+const FRONTEND_FOLDER = path.join(__dirname, '..', 'frontend', 'dist');
 const FRONTEND_URLS = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',');
 
 const app = express();
@@ -46,6 +49,15 @@ app.use('/api/riders', riderRoutes);
 if (process.env.EVAL_MODE === 'true') {
   app.use('/api/eval', evalRoutes);
 }
+
+// The container also holds the built frontend. React handles every page address, so they all get index.html.
+if (existsSync(FRONTEND_FOLDER)) {
+  app.use(express.static(FRONTEND_FOLDER));
+  app.get(/^\/(?!(api|assets)(\/|$))/, (req, res) => {
+    res.sendFile('index.html', { root: FRONTEND_FOLDER });
+  });
+}
+
 app.use((req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'This address does not exist.' } });
 });
